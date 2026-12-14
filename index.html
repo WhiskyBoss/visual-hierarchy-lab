@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>視覺層級實驗室 Visual Hierarchy Lab</title>
+<style>
+:root{--bg:#faf6ef;--paper:#fffdf8;--ink:#221d18;--mut:#7a6f63;--acc:#d63a2f;--acc2:#1756a9;--line:#e4dacb;--ok:#1c7c4d}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC","PingFang TC",sans-serif;background:var(--bg);color:var(--ink)}
+header{max-width:1120px;margin:auto;padding:28px 18px 6px}
+h1{margin:0;font-size:clamp(26px,5vw,42px)}h1 span{color:var(--acc);font-size:.55em;display:block;letter-spacing:.18em;text-transform:uppercase;margin-top:4px}
+.sub{color:var(--mut);line-height:1.7;max-width:780px}
+.warn{background:#fff1d6;border:1px solid #e8c87a;border-radius:12px;padding:10px 14px;line-height:1.65;font-size:14px}
+main{max-width:1120px;margin:auto;padding:14px 18px 40px;display:grid;gap:16px}
+.two{display:grid;gap:16px}@media(min-width:900px){.two{grid-template-columns:1fr 1fr}}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 4px 18px rgba(60,40,10,.05)}
+.card h2{margin:0 0 8px;font-size:19px}.card p{color:var(--mut);line-height:1.65;margin:6px 0}
+#poster{position:relative;width:100%;aspect-ratio:3/4;background:linear-gradient(160deg,#fdfbf6,#f3ead9);border:2px solid var(--ink);border-radius:8px;overflow:hidden}
+.el{position:absolute;transform:translate(-50%,-50%);cursor:pointer;padding:2px 6px;border-radius:6px;line-height:1.25;text-align:center;white-space:nowrap}
+.el.sel{outline:2px dashed var(--acc);outline-offset:3px}
+.rank{position:absolute;top:-14px;left:-14px;width:24px;height:24px;border-radius:50%;background:var(--acc);color:#fff;font-size:13px;font-weight:800;display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.heat{position:absolute;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(214,58,47,.5),rgba(251,191,36,.28) 55%,transparent 72%)}
+label{font-size:13px;color:var(--mut);display:grid;gap:5px;margin:10px 0}
+input[type=range]{accent-color:var(--acc);width:100%}
+input[type=text]{padding:9px;border:1px solid var(--line);border-radius:9px;font-size:15px;width:100%}
+input[type=color]{width:52px;height:34px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:2px}
+button{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:10px 15px;font-weight:700;cursor:pointer}
+button.ghost{background:transparent;color:var(--acc2);border:1px solid var(--acc2)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.order{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px}
+.order li{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 12px;cursor:pointer}
+.order li.sel{outline:2px solid var(--acc)}
+.num{width:26px;height:26px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:800;font-size:13px}
+.bar{height:8px;background:#efe6d6;border-radius:99px;overflow:hidden;margin-top:5px}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc2),var(--acc))}
+.break{font-size:11px;color:var(--mut);margin-top:4px;line-height:1.5}
+.val{color:var(--ink);font-weight:700}
+footer{max-width:1120px;margin:auto;padding:0 18px 34px;color:var(--mut);font-size:13px;line-height:1.7}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:7px;border-bottom:1px solid var(--line);text-align:left}
+</style>
+</head>
+<body>
+<header>
+<h1>視覺層級實驗室<span>Visual Hierarchy Lab</span></h1>
+<p class="sub">編輯一張海報版面，顯著性（saliency）模型會依元素大小、對比、色彩鮮豔度與位置四個因素加權計分，預測讀者眼睛的閱讀順序。拖動權重滑桿，看看「什麼最先被看見」如何改變。</p>
+<p class="warn">⚠️ <b>示意模型</b>：本頁的顯著性計分是教學用的簡化示意模型（schematic attention model），權重與公式為示意值，並非眼動追蹤實測，也不能取代真實使用者的眼動研究。</p>
+</header>
+<main>
+<div class="two">
+<section class="card">
+<h2>🖼️ 海報版面（點選元素編輯）</h2>
+<div id="poster"></div>
+<div class="row" style="margin-top:12px">
+<label style="margin:0"><span>顯示注意力熱區（示意）</span><input type="checkbox" id="heatToggle" checked></label>
+<label style="margin:0"><span>顯示閱讀順序編號</span><input type="checkbox" id="rankToggle" checked></label>
+</div>
+<div class="row" style="margin-top:10px">
+<button id="addBtn">＋ 新增元素</button>
+<button id="delBtn" class="ghost">刪除選取</button>
+<button id="preset1" class="ghost">範本：音樂會</button>
+<button id="preset2" class="ghost">範本：特賣海報</button>
+</div>
+</section>
+
+<section class="card">
+<h2>👁️ 預測閱讀順序（示意模型）</h2>
+<p>分數 = 權重正規化後的加權和：大小、對比（WCAG 對比比）、色彩飽和度、位置（左上與中央偏好）。</p>
+<ol class="order" id="orderList"></ol>
+<h2 style="margin-top:18px">⚖️ 模型權重</h2>
+<label>大小 size <span class="val" id="wSizeVal"></span><input type="range" id="wSize" min="0" max="1" step="0.05"></label>
+<label>對比 contrast <span class="val" id="wContrastVal"></span><input type="range" id="wContrast" min="0" max="1" step="0.05"></label>
+<label>色彩 color <span class="val" id="wColorVal"></span><input type="range" id="wColor" min="0" max="1" step="0.05"></label>
+<label>位置 position <span class="val" id="wPositionVal"></span><input type="range" id="wPosition" min="0" max="1" step="0.05"></label>
+</section>
+</div>
+
+<section class="card">
+<h2>✏️ 編輯選取元素：<span id="selName">—</span></h2>
+<div class="two">
+<div>
+<label>文字<input type="text" id="elText" maxlength="24"></label>
+<label>字級（px，海報座標）<span class="val" id="elSizeVal"></span><input type="range" id="elSize" min="10" max="72" step="1"></label>
+<label>粗細 weight<span class="val" id="elWeightVal"></span><input type="range" id="elWeight" min="300" max="900" step="100"></label>
+</div>
+<div>
+<label>水平位置 x（0–100%）<span class="val" id="elXVal"></span><input type="range" id="elX" min="8" max="92" step="1"></label>
+<label>垂直位置 y（0–100%）<span class="val" id="elYVal"></span><input type="range" id="elY" min="6" max="94" step="1"></label>
+<div class="row"><label>文字顏色<input type="color" id="elColor"></label>
+<label>背景色（海報底色）<input type="color" id="bgColor" value="#fdfbf6"></label></div>
+</div>
+</div>
+<div id="selDetail"></div>
+</section>
+
+<section class="card">
+<h2>🧮 模型說明（示意）</h2>
+<table><thead><tr><th>因素</th><th>計算方式（示意）</th><th>直覺</th></tr></thead><tbody>
+<tr><td>大小</td><td>√(字級×字寬×粗細係數) 正規化</td><td>越大越先被看見，但邊際遞減（平方根）</td></tr>
+<tr><td>對比</td><td>WCAG 相對亮度對比比，log 正規化（1–21）</td><td>與背景差異越大越跳出</td></tr>
+<tr><td>色彩</td><td>HSL 飽和度</td><td>鮮豔色比灰色更吸睛</td></tr>
+<tr><td>位置</td><td>左上偏好（閱讀起點）+ 中央偏好（中央凝視偏差）</td><td>左上與中央先被掃到</td></tr>
+</tbody></table>
+<p>真實注意力還受語意、臉孔、熟悉度、任務目標等影響，本示意模型皆未納入。</p>
+</section>
+</main>
+<footer>非營利教育用途，教學示意。顯著性計分為示意模型（schematic attention model），非眼動實測結果，請勿作為設計決策的唯一依據。</footer>
+
+<script>
+"use strict";
+/* ---------- core pure functions ---------- */
+function parseHex(hex){
+  if(typeof hex!=="string") return {r:0,g:0,b:0};
+  var h=hex.replace("#","");
+  if(h.length===3) h=h.split("").map(function(c){return c+c;}).join("");
+  var n=parseInt(h,16);
+  if(isNaN(n)||h.length!==6) return {r:0,g:0,b:0};
+  return {r:(n>>16)&255,g:(n>>8)&255,b:n&255};
+}
+function relativeLuminance(hex){
+  var c=parseHex(hex);
+  function f(v){v=v/255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);}
+  return 0.2126*f(c.r)+0.7152*f(c.g)+0.0722*f(c.b);
+}
+function contrastRatio(fg,bg){
+  var l1=relativeLuminance(fg),l2=relativeLuminance(bg);
+  var hi=Math.max(l1,l2),lo=Math.min(l1,l2);
+  return (hi+0.05)/(lo+0.05);
+}
+function saturation(hex){
+  var c=parseHex(hex),r=c.r/255,g=c.g/255,b=c.b/255;
+  var mx=Math.max(r,g,b),mn=Math.min(r,g,b);
+  if(mx===mn) return 0;
+  var l=(mx+mn)/2;
+  return l>0.5?(mx-mn)/(2-mx-mn):(mx-mn)/(mx+mn);
+}
+function normalizeWeights(w){
+  w=w||{};
+  var out={size:Math.max(0,+w.size||0),contrast:Math.max(0,+w.contrast||0),
+           color:Math.max(0,+w.color||0),position:Math.max(0,+w.position||0)};
+  var sum=out.size+out.contrast+out.color+out.position;
+  if(sum<=0) return {size:0.25,contrast:0.25,color:0.25,position:0.25};
+  Object.keys(out).forEach(function(k){out[k]/=sum;});
+  return out;
+}
+/* el: {id,text,size(px),weight,color,x(0-100),y(0-100)} ; bg hex */
+function saliencyBreakdown(el,bg){
+  bg=bg||"#ffffff";
+  var textLen=Math.max(1,(el.text||"").length);
+  var area=Math.sqrt(Math.max(1,el.size||16)*textLen*(0.7+((el.weight||400)-300)/600*0.6));
+  var sizeScore=Math.min(1,area/55);                       // sqrt diminishing returns
+  var cr=contrastRatio(el.color||"#000000",bg);
+  var contrastScore=Math.min(1,Math.log(cr)/Math.log(21)); // 1..21 -> 0..1
+  var colorScore=saturation(el.color||"#000000");
+  var x=(el.x==null?50:el.x)/100, y=(el.y==null?50:el.y)/100;
+  var topLeft=1-(x*0.45+y*0.55);                           // reading-start bias
+  var dx=x-0.5,dy=y-0.5;
+  var center=Math.max(0,1-Math.sqrt(dx*dx+dy*dy)/0.71);    // center bias
+  var positionScore=Math.min(1,Math.max(0,0.6*topLeft+0.4*center));
+  return {size:sizeScore,contrast:contrastScore,color:colorScore,position:positionScore,contrastRatio:cr};
+}
+function saliencyScore(el,weights,bg){
+  var w=normalizeWeights(weights||{size:0.35,contrast:0.3,color:0.2,position:0.15});
+  var b=saliencyBreakdown(el,bg);
+  return w.size*b.size+w.contrast*b.contrast+w.color*b.color+w.position*b.position;
+}
+function readingOrder(elements,weights,bg){
+  return elements.map(function(el){
+      return {id:el.id,text:el.text,score:saliencyScore(el,weights,bg),breakdown:saliencyBreakdown(el,bg),element:el};
+    }).sort(function(a,b){return b.score-a.score;})
+    .map(function(r,i){r.rank=i+1;return r;});
+}
+
+/* ---------- state & presets ---------- */
+var uid=100;
+function presetConcert(){return [
+ {id:"e1",text:"夏夜爵士音樂會",size:46,weight:900,color:"#221d18",x:50,y:16},
+ {id:"e2",text:"JAZZ NIGHT LIVE",size:20,weight:700,color:"#d63a2f",x:50,y:30},
+ {id:"e3",text:"8 月 24 日 · 城市音樂廳",size:18,weight:500,color:"#1756a9",x:50,y:46},
+ {id:"e4",text:"早鳥票 8 折，售完為止！",size:22,weight:800,color:"#d63a2f",x:50,y:62},
+ {id:"e5",text:"主辦：城市文化基金會　協辦：爵士協會",size:12,weight:400,color:"#7a6f63",x:50,y:88},
+ {id:"e6",text:"票價 600 / 900 / 1200 元",size:14,weight:400,color:"#555555",x:50,y:76}
+];}
+function presetSale(){return [
+ {id:"e1",text:"全館 5 折起",size:58,weight:900,color:"#d63a2f",x:50,y:20},
+ {id:"e2",text:"週年慶 SALE",size:24,weight:800,color:"#221d18",x:50,y:8},
+ {id:"e3",text:"滿千送百",size:28,weight:800,color:"#e07b00",x:28,y:48},
+ {id:"e4",text:"限時三天",size:28,weight:800,color:"#1756a9",x:72,y:48},
+ {id:"e5",text:"活動詳情請見官網公告，贈品數量有限送完為止",size:11,weight:400,color:"#999999",x:50,y:90}
+];}
+var state={elements:presetConcert(),weights:{size:0.35,contrast:0.3,color:0.2,position:0.15},
+           bg:"#fdfbf6",selectedId:"e1",showHeat:true,showRank:true};
+
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+function selected(){return state.elements.filter(function(e){return e.id===state.selectedId;})[0]||state.elements[0];}
+
+function render(){
+  var order=readingOrder(state.elements,state.weights,state.bg);
+  var rankOf={},scoreOf={};
+  order.forEach(function(r){rankOf[r.id]=r.rank;scoreOf[r.id]=r.score;});
+  var maxScore=order.length?order[0].score:1;
+  var poster=$("poster"); poster.style.background=state.bg;
+  var html="";
+  if(state.showHeat) state.elements.forEach(function(el){
+    var d=60+scoreOf[el.id]/Math.max(0.001,maxScore)*190;
+    html+='<div class="heat" style="left:'+el.x+'%;top:'+el.y+'%;width:'+d+'px;height:'+d+'px"></div>';
+  });
+  state.elements.forEach(function(el){
+    html+='<div class="el'+(el.id===state.selectedId?" sel":"")+'" data-id="'+el.id+'" style="left:'+el.x+'%;top:'+el.y
+      +'%;font-size:'+el.size+'px;font-weight:'+el.weight+';color:'+el.color+'">'
+      +(state.showRank?'<span class="rank">'+rankOf[el.id]+'</span>':"")+esc(el.text)+'</div>';
+  });
+  poster.innerHTML=html;
+  Array.prototype.forEach.call(poster.querySelectorAll(".el"),function(n){
+    n.addEventListener("click",function(){state.selectedId=n.getAttribute("data-id");render();});
+  });
+  $("orderList").innerHTML=order.map(function(r){
+    var b=r.breakdown;
+    return '<li data-id="'+r.id+'" class="'+(r.id===state.selectedId?"sel":"")+'"><span class="num">'+r.rank+'</span>'
+      +'<span><b>'+esc(r.text)+'</b><span class="bar"><i style="width:'+Math.round(r.score/Math.max(0.001,maxScore)*100)+'%"></i></span>'
+      +'<span class="break">大小 '+b.size.toFixed(2)+' · 對比 '+b.contrast.toFixed(2)+'（'+b.contrastRatio.toFixed(1)+':1）· 色彩 '+b.color.toFixed(2)+' · 位置 '+b.position.toFixed(2)+'</span></span>'
+      +'<b>'+r.score.toFixed(3)+'</b></li>';
+  }).join("");
+  Array.prototype.forEach.call(document.querySelectorAll("#orderList li"),function(n){
+    n.addEventListener("click",function(){state.selectedId=n.getAttribute("data-id");render();});
+  });
+  var w=normalizeWeights(state.weights);
+  [["wSize","size"],["wContrast","contrast"],["wColor","color"],["wPosition","position"]].forEach(function(p){
+    $(p[0]).value=state.weights[p[1]];
+    $(p[0]+"Val").textContent="原始 "+(+state.weights[p[1]]).toFixed(2)+" → 正規化 "+(w[p[1]]*100).toFixed(0)+"%";
+  });
+  var sel=selected();
+  if(sel){
+    $("selName").textContent=sel.text;
+    $("elText").value=sel.text; $("elSize").value=sel.size; $("elSizeVal").textContent=sel.size+"px";
+    $("elWeight").value=sel.weight; $("elWeightVal").textContent=sel.weight;
+    $("elX").value=sel.x; $("elXVal").textContent=sel.x+"%";
+    $("elY").value=sel.y; $("elYVal").textContent=sel.y+"%";
+    $("elColor").value=sel.color;
+    var b=saliencyBreakdown(sel,state.bg);
+    $("selDetail").innerHTML='<p>選取元素顯著性分數（示意）：<b>'+saliencyScore(sel,state.weights,state.bg).toFixed(3)+'</b>'
+      +'，預測第 <b>'+rankOf[sel.id]+'</b> 個被看見；與背景對比比 '+b.contrastRatio.toFixed(2)+':1'
+      +(b.contrastRatio<4.5?'（⚠️ 低於 WCAG AA 一般文字 4.5:1）':'（✓ 達 WCAG AA 4.5:1）')+'</p>';
+  }
+}
+function bind(){
+  [["wSize","size"],["wContrast","contrast"],["wColor","color"],["wPosition","position"]].forEach(function(p){
+    $(p[0]).addEventListener("input",function(e){state.weights[p[1]]=+e.target.value;render();});
+  });
+  $("heatToggle").addEventListener("change",function(e){state.showHeat=e.target.checked;render();});
+  $("rankToggle").addEventListener("change",function(e){state.showRank=e.target.checked;render();});
+  $("elText").addEventListener("input",function(e){var s=selected();if(s)s.text=e.target.value||"（空白）";render();});
+  $("elSize").addEventListener("input",function(e){var s=selected();if(s)s.size=+e.target.value;render();});
+  $("elWeight").addEventListener("input",function(e){var s=selected();if(s)s.weight=+e.target.value;render();});
+  $("elX").addEventListener("input",function(e){var s=selected();if(s)s.x=+e.target.value;render();});
+  $("elY").addEventListener("input",function(e){var s=selected();if(s)s.y=+e.target.value;render();});
+  $("elColor").addEventListener("input",function(e){var s=selected();if(s)s.color=e.target.value;render();});
+  $("bgColor").addEventListener("input",function(e){state.bg=e.target.value;render();});
+  $("addBtn").addEventListener("click",function(){
+    var el={id:"e"+(++uid),text:"新元素",size:20,weight:700,color:"#1756a9",x:50,y:50};
+    state.elements.push(el);state.selectedId=el.id;render();
+  });
+  $("delBtn").addEventListener("click",function(){
+    if(state.elements.length<=1)return;
+    state.elements=state.elements.filter(function(e){return e.id!==state.selectedId;});
+    state.selectedId=state.elements[0].id;render();
+  });
+  $("preset1").addEventListener("click",function(){state.elements=presetConcert();state.selectedId="e1";render();});
+  $("preset2").addEventListener("click",function(){state.elements=presetSale();state.selectedId="e1";render();});
+}
+bind(); render();
+
+window.__app={parseHex:parseHex,relativeLuminance:relativeLuminance,contrastRatio:contrastRatio,
+  saturation:saturation,normalizeWeights:normalizeWeights,saliencyBreakdown:saliencyBreakdown,
+  saliencyScore:saliencyScore,readingOrder:readingOrder,state:state};
+</script>
+</body>
+</html>
